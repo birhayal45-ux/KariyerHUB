@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KariyerHub Interaktif</title>
+<style>
+:root{
+  --bg-overlay: rgba(0,0,0,0.45);
+  --glass: rgba(255,255,255,0.8);
+  --accent: #2b6cb0;
+  --muted: #dfe7f3;
+  --card-hover: rgba(43,108,176,0.1);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;font-family:Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
+body{
+  background: url('https://images.unsplash.com/photo-1521737604893-d14cc237f11d?fit=crop&w=1950&q=80') no-repeat center center fixed;
+  background-size: cover;
+  color:#111;
+  overflow-x:hidden;
+}
+
+/* --- Header --- */
+header{
+  position:fixed; top:0; left:0; right:0; height:72px;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 18px; gap:12px;
+  z-index:1400;
+  background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  backdrop-filter: blur(8px);
+}
+.logo-block{display:flex;align-items:center;gap:12px;}
+.logo-svg{width:56px;height:56px;display:flex;align-items:center;justify-content:center;}
+.brand{line-height:1;color:white;font-weight:700;font-size:18px;}
+.brand small{display:block;font-weight:500;font-size:11px;color:rgba(255,255,255,0.8);margin-top:2px;}
+.slogan{color:rgba(255,255,255,0.95);font-style:italic;margin-left:6px;font-size:14px;opacity:0.95;}
+
+/* header sağ - canlı board */
+.header-right{display:flex;align-items:center;gap:14px;}
+.live-board{
+  position:relative; width:220px; max-height:56px; border-radius:10px;
+  background: var(--glass); box-shadow:0 6px 18px rgba(0,0,0,0.25);
+  overflow:hidden; transition: all .28s ease; cursor:pointer;
+  display:flex; flex-direction:column; font-size:13px;
+}
+.live-board.min{max-height:56px;}
+.live-board.expanded{width:320px;max-height:340px;}
+.live-head{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,0.06);}
+.live-head .title{font-weight:700;color:#0b2546;}
+.live-head .controls{display:flex;gap:8px;align-items:center;}
+.live-items{padding:8px 10px;display:block;overflow:hidden;flex:1;}
+.live-slide{display:flex;flex-direction:column;gap:6px;transition:transform .4s linear;}
+.live-item{padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0.04);font-size:13px;color:#12203a;}
+
+/* --- Sidebar --- */
+.sidebar{
+  position:fixed; left:0; top:0; height:100vh; width:64px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.72), rgba(0,0,0,0.60));
+  padding-top:84px; display:flex; flex-direction:column; align-items:center; gap:10px;
+  transition:width .28s ease, left .28s ease; z-index:1300; overflow:hidden;
+}
+.sidebar.open{width:220px;}
+.sidebar .item{
+  width:100%; display:flex;align-items:center;gap:10px;padding:8px 12px;
+  color:white;text-decoration:none;cursor:pointer;border-radius:8px;
+  font-weight:600;font-size:14px;transition:background .2s;
+}
+.sidebar .item:hover{background:var(--card-hover);}
+.sidebar .icon{font-size:20px;width:28px;text-align:center;}
+.sidebar .label{opacity:0; transition:opacity .18s, transform .18s;}
+.sidebar.open .label{opacity:1; transform:translateX(0);}
+.submenu{display:none;flex-direction:column;padding:6px 12px 6px 44px;gap:6px;}
+.submenu a{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:6px;color:#fff;font-weight:500;font-size:13px;text-decoration:none;}
+.submenu.show{display:flex;}
+
+/* --- Main area --- */
+main.app{
+  margin-top:86px; padding:20px; padding-left:84px;
+  transition: padding-left .28s ease; min-height:calc(100vh - 86px); position:relative; z-index:120;
+}
+.sidebar.open ~ main.app{padding-left:240px;}
+
+/* --- Cards Grid --- */
+.cards-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:16px; align-items:start;
+}
+.card{
+  background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9));
+  border-radius:12px; padding:16px; box-shadow: 0 6px 18px rgba(8,16,32,0.08);
+  min-height:88px; display:flex;flex-direction:column;gap:8px; transition: transform .2s;
+}
+.card:hover{transform: translateY(-4px);}
+.card h3{margin:0;font-size:16px;color:#07243b;}
+.card p{margin:0;color:#3b4a59;font-size:13px;}
+.card .meta{margin-top:auto;font-size:12px;color:#6b7a86;}
+
+/* --- Responsive --- */
+@media(max-width:900px){
+  .sidebar{left:-220px;}
+  .sidebar.open{left:0;}
+  main.app{padding-left:20px;}
+  .sidebar.open ~ main.app{padding-left:240px;}
+  .logo-block .slogan{display:none;}
+  .live-board{display:none;}
+}
+#bgCanvas{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
+<header>
+  <div class="logo-block">
+    <div class="logo-svg">
+      <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect rx="12" width="64" height="64" fill="#FFFFFF" opacity="0.06"/>
+        <path d="M16 44c0-9 7-16 16-16s16 7 16 16" stroke="#2B6CB0" stroke-width="3" stroke-linecap="round"/>
+        <path d="M24 28c2-4 6-6 10-6s8 2 10 6" stroke="#2B6CB0" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="32" cy="44" r="2.6" fill="#2B6CB0"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand">KariyerHub</div>
+      <small>Kariyerin Burada Başlar</small>
+    </div>
+    <div style="width:14px"></div>
+    <div class="slogan">Hayalini Kur — Kariyerini İnşa Et</div>
+  </div>
+
+  <div class="header-right">
+    <div class="live-board min" id="liveBoard" title="Son ilanları göster">
+      <div class="live-head">
+        <div class="title">Son İlanlar</div>
+        <div class="controls">
+          <button id="prevBtn" aria-label="geri" style="background:transparent;border:none;cursor:pointer">◀</button>
+          <button id="nextBtn" aria-label="ileri" style="background:transparent;border:none;cursor:pointer">▶</button>
+        </div>
+      </div>
+      <div class="live-items">
+        <div class="live-slide" id="liveSlide"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<aside class="sidebar" id="sidebar" aria-label="Ana menü">
+  <div class="item" data-key="ilan"><div class="icon">📢</div><div class="label">İlanlar</div></div>
+  <div class="submenu" id="submenu-ilan">
+    <a href="#">Frontend</a><a href="#">Backend</a><a href="#">Fullstack</a>
+  </div>
+  <div class="item" data-key="ik"><div class="icon">💼</div><div class="label">İK</div></div>
+  <div class="submenu" id="submenu-ik">
+    <a href="#">İşe Alım</a><a href="#">Eğitim</a>
+  </div>
+  <div class="item" data-key="teknik"><div class="icon">🛠</div><div class="label">Teknik</div></div>
+  <div class="submenu" id="submenu-teknik">
+    <a href="#">Destek</a><a href="#">Bakım</a>
+  </div>
+  <div class="item" data-key="analiz"><div class="icon">📊</div><div class="label">Analiz</div></div>
+  <div class="submenu" id="submenu-analiz">
+    <a href="#">Raporlama</a><a href="#">İstatistik</a>
+  </div>
+  <div class="item" data-key="tasarim"><div class="icon">🎨</div><div class="label">Tasarım</div></div>
+  <div class="submenu" id="submenu-tasarim">
+    <a href="#">Grafik</a><a href="#">UX / UI</a>
+  </div>
+</aside>
+
+<main class="app" id="app">
+  <section style="margin-bottom:18px">
+    <h2 style="color:#fff;margin:6px 0 12px;font-size:18px">Öne Çıkan ve Kategoriler</h2>
+    <p style="color:rgba(255,255,255,0.75);margin:0 0 18px">Hızlı erişim: İlanları filtrele, kategoriye göre göz at.</p>
+  </section>
+
+  <section class="cards-grid" id="cardsGrid" aria-live="polite">
+    <!-- Kartlar JS ile doldurulacak: API & default içerik -->
+  </section>
+</main>
+<script>
+/* ---------- Canvas Partiküller ---------- */
+(function(){
+  const canvas = document.getElementById('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let w = canvas.width = innerWidth;
+  let h = canvas.height = innerHeight;
+  const N = Math.round((w*h)/6000);
+  const particles = [];
+  for(let i=0;i<N;i++){
+    particles.push({
+      x: Math.random()*w, y: Math.random()*h,
+      r: Math.random()*1.6 + 0.6,
+      vx: (Math.random()-0.5)*0.3,
+      vy: (Math.random()-0.5)*0.3,
+      a: Math.random()*0.6+0.1
+    });
+  }
+  function step(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of particles){
+      p.x += p.vx; p.y += p.vy;
+      if(p.x < -10) p.x = w+10; if(p.x > w+10) p.x = -10;
+      if(p.y < -10) p.y = h+10; if(p.y > h+10) p.y = -10;
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(255,255,255,'+(p.a*0.18)+')';
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+    }
+    requestAnimationFrame(step);
+  }
+  step();
+  addEventListener('resize', ()=>{ w=canvas.width=innerWidth; h=canvas.height=innerHeight; });
+})();
+
+/* ---------- Sidebar Toggle ---------- */
+(function(){
+  const sidebar = document.getElementById('sidebar');
+  const items = Array.from(sidebar.querySelectorAll('.item'));
+  const submenuMap = {
+    'ilan':'submenu-ilan','ik':'submenu-ik','teknik':'submenu-teknik',
+    'analiz':'submenu-analiz','tasarim':'submenu-tasarim'
+  };
+  items.forEach(it=>{
+    it.addEventListener('click', ()=>{
+      const key = it.getAttribute('data-key');
+      const id = submenuMap[key]; if(!id) return;
+      const el = document.getElementById(id);
+      const open = el.classList.contains('show');
+      Object.values(submenuMap).forEach(sid=>{
+        const e = document.getElementById(sid); if(e) e.classList.remove('show');
+      });
+      if(!open) el.classList.add('show');
+      sidebar.classList.add('open');
+    });
+  });
+  document.addEventListener('click',(e)=>{
+    const isInside = e.target.closest('.sidebar')||e.target.closest('header')||e.target.closest('.live-board');
+    if(!isInside){
+      sidebar.classList.remove('open');
+      Object.values(submenuMap).forEach(sid=>{
+        const e = document.getElementById(sid); if(e) e.classList.remove('show');
+      });
+    }
+  });
+})();
+
+/* ---------- Mobile Sidebar Toggle ---------- */
+(function(){
+  const sidebar = document.getElementById('sidebar');
+  const mobileBtn = document.createElement('button');
+  mobileBtn.innerHTML = '☰';
+  mobileBtn.style.cssText = 'background:transparent;border:0;color:white;font-size:20px;cursor:pointer;padding:6px';
+  mobileBtn.id='mobileMenuBtn';
+  document.querySelector('header .header-right')?.appendChild(mobileBtn);
+  function updateMobileBtn(){ mobileBtn.style.display = (window.innerWidth <=900)?'inline-block':'none'; }
+  updateMobileBtn();
+  addEventListener('resize', updateMobileBtn);
+  mobileBtn.addEventListener('click',()=> sidebar.classList.toggle('open'));
+})();
+/* ---------- Live-board Slider + API ---------- */
+(function(){
+  const liveSlide = document.getElementById('liveSlide');
+  const liveBoard = document.getElementById('liveBoard');
+  let idx=0,timer=null;
+
+  // fetch API (örnek: JSON placeholder veya kendi backend)
+  async function fetchJobs(){
+    try{
+      const res = await fetch('https://dummyjson.com/products?limit=5');
+      const data = await res.json();
+      const items = data.products.map(p=>'• '+p.title+' — '+p.category);
+      buildItems(items);
+    }catch(err){
+      // fallback default
+      buildItems(['Frontend Developer — React','Backend Developer — Node.js','UX/UI Designer — Figma']);
+    }
+  }
+
+  function buildItems(arr){
+    liveSlide.innerHTML='';
+    arr.forEach(t=>{
+      const el = document.createElement('div'); el.className='live-item'; el.textContent=t;
+      liveSlide.appendChild(el);
+    });
+    arr.forEach(t=>{
+      const el = document.createElement('div'); el.className='live-item'; el.textContent=t;
+      liveSlide.appendChild(el);
+    });
+  }
+
+  function step(){
+    const items = liveSlide.querySelectorAll('.live-item');
+    if(items.length===0) return;
+    const h = items[0].offsetHeight + 6;
+    idx++;
+    liveSlide.style.transition='transform .5s ease';
+    liveSlide.style.transform=`translateY(-${(idx*h)}px)`;
+    if(idx >= items.length/2){
+      setTimeout(()=>{
+        liveSlide.style.transition='none';
+        liveSlide.style.transform=`translateY(0)`;
+        idx=0;
+      },520);
+    }
+  }
+  function startAuto(){ if(timer) clearInterval(timer); timer=setInterval(step,2500); }
+  function stopAuto(){ if(timer) clearInterval(timer); timer=null; }
+
+  fetchJobs(); startAuto();
+  liveBoard.addEventListener('mouseenter',stopAuto);
+  liveBoard.addEventListener('mouseleave',startAuto);
+  liveBoard.addEventListener('click',()=> liveBoard.classList.toggle('expanded'));
+
+  document.getElementById('prevBtn').addEventListener('click',(e)=>{
+    e.stopPropagation(); stopAuto();
+    const items=liveSlide.querySelectorAll('.live-item'); if(items.length===0)return;
+    const h=items[0].offsetHeight+6; idx=Math.max(0,idx-2);
+    liveSlide.style.transition='transform .4s ease';
+    liveSlide.style.transform=`translateY(-${(idx*h)}px)`;
+    startAuto();
+  });
+  document.getElementById('nextBtn').addEventListener('click',(e)=>{
+    e.stopPropagation(); stopAuto(); step(); startAuto();
+  });
+})();
+/* ---------- Cards Grid API + Interaktivite ---------- */
+(async function(){
+  const grid = document.getElementById('cardsGrid');
+  
+  // API'den veri çek (örnek: dummyjson ürünleri ilan gibi kullanıyoruz)
+  async function fetchCards(){
+    try{
+      const res = await fetch('https://dummyjson.com/products?limit=12');
+      const data = await res.json();
+      renderCards(data.products);
+    }catch(err){
+      console.error('API fetch hata:', err);
+      // fallback default kartlar
+      renderCards([
+        {title:'Frontend Developer', description:'React, Vue veya Angular bilen geliştiriciler için.', location:'İstanbul • Tam Zamanlı'},
+        {title:'Backend Developer', description:'Node.js ve Express deneyimli.', location:'Ankara • Tam Zamanlı'},
+        {title:'UX/UI Designer', description:'Figma ve Adobe XD deneyimi olan.', location:'Remote • Freelance'}
+      ]);
+    }
+  }
+
+  function renderCards(items){
+    grid.innerHTML='';
+    items.forEach(it=>{
+      const card = document.createElement('article');
+      card.className='card';
+      card.innerHTML=`
+        <h3>${it.title}</h3>
+        <p>${it.description || it.descriptionText || it.category}</p>
+        <div class="meta">${it.location || 'Çeşitli lokasyon'}</div>
+      `;
+      // hover efekt: renkli border ve shadow
+      card.addEventListener('mouseenter',()=>{
+        card.style.boxShadow='0 12px 24px rgba(43,108,176,0.3)';
+        card.style.border='1px solid var(--accent)';
+      });
+      card.addEventListener('mouseleave',()=>{
+        card.style.boxShadow='0 6px 18px rgba(8,16,32,0.08)';
+        card.style.border='none';
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  await fetchCards();
+})();
+
+/* ---------- Accessibility & Keyboard ---------- */
+document.addEventListener('keydown',(e)=>{
+  if(e.key==='Escape'){
+    const lb = document.getElementById('liveBoard');
+    if(lb.classList.contains('expanded')) lb.classList.remove('expanded');
+    const sb = document.getElementById('sidebar');
+    if(window.innerWidth <= 900 && sb.classList.contains('open')) sb.classList.remove('open');
+  }
+});
+
+/* ---------- Interaktif Ekstra: Card click to expand ---------- */
+document.getElementById('cardsGrid').addEventListener('click',(e)=>{
+  const card = e.target.closest('.card');
+  if(!card) return;
+  // toggle detay panel (basit)
+  if(card.querySelector('.detail')){
+    card.querySelector('.detail').remove();
+  }else{
+    const detail = document.createElement('div');
+    detail.className='detail';
+    detail.style.marginTop='8px';
+    detail.style.fontSize='12px';
+    detail.style.color='#0b2546';
+    detail.textContent='Detaylar: Bu pozisyon için başvuru şartları ve diğer bilgiler burada gösterilebilir.';
+    card.appendChild(detail);
+  }
+});
+</script>
+</body>
+</html>
